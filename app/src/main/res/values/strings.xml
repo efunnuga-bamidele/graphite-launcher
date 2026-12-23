@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Graphite</string>
+    <string name="notif_service_label">Graphite notification dots</string>
+</resources>
