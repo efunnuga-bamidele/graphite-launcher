@@ -2,6 +2,17 @@
 
 All notable changes to Graphite Launcher. Versions follow [SemVer](https://semver.org).
 
+## [1.2.0] - unreleased
+
+### Added
+- Home-screen widgets from other apps, stacked between the clock and the apps.
+- A widget picker, and controls in settings to move a widget up or down, make it taller or
+  shorter (1 to 6 rows) and remove it.
+
+### Changed
+- Pinned app rows give way to widgets: fewer rows are drawn when widgets need the room, and
+  widgets never take more than 60% of the space.
+
 ## [1.1.0] - unreleased
 
 ### Added

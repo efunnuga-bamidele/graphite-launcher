@@ -38,6 +38,18 @@ Settings › Apps › Default apps › Home app, and choose the system launcher.
 - [ ] Wallpaper shows with readable labels; turning it off gives the dark background.
 - [ ] Pin more apps than fit: the screen does not overlap the clock.
 
+## Phone test checklist (1.2.0 widgets)
+
+- [ ] Settings › Widgets › Add a widget lists widgets grouped by app.
+- [ ] Adding the first widget shows Android's permission prompt; allowing it places the widget.
+- [ ] A widget with its own setup screen (for example a clock or weather widget) opens that
+      screen, and appears on home after setup. Cancelling setup adds nothing.
+- [ ] Widgets update while the launcher is open, and tapping one opens its app.
+- [ ] Move up, Move down, Taller, Shorter and Remove all work and survive a launcher restart.
+- [ ] With several tall widgets the stack scrolls and the apps, search bar and dock stay visible.
+- [ ] Swipe up from the apps, search bar or dock still opens the drawer.
+- [ ] Uninstall an app whose widget is on home: a "no longer available" tile shows and can be removed.
+
 ## Release
 
 1. Merge the PR into `main` once the checklist passes.

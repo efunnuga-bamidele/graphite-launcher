@@ -16,6 +16,7 @@ class Store(context: Context) {
     val hidden = MutableStateFlow(loadList(KEY_HIDDEN).toSet())
     val overrides = MutableStateFlow(loadOverrides())
     val stats = MutableStateFlow(loadStats())
+    val widgets = MutableStateFlow(WidgetLayout.decode(sp.getString(KEY_WIDGETS, null).orEmpty()))
 
     val dockSeeded: Boolean get() = sp.getBoolean(KEY_SEEDED, false)
 
@@ -44,6 +45,11 @@ class Store(context: Context) {
     fun setPinned(keys: List<String>) {
         pinned.value = keys
         sp.edit().putString(KEY_PINNED, JSONArray(keys).toString()).apply()
+    }
+
+    fun setWidgets(list: List<WidgetEntry>) {
+        widgets.value = list
+        sp.edit().putString(KEY_WIDGETS, WidgetLayout.encode(list)).apply()
     }
 
     fun setHidden(key: String, hide: Boolean) {
@@ -126,5 +132,6 @@ class Store(context: Context) {
         const val KEY_OVERRIDES = "overrides"
         const val KEY_STATS = "stats"
         const val KEY_SEEDED = "dockSeeded"
+        const val KEY_WIDGETS = "widgets"
     }
 }
