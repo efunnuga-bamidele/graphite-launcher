@@ -107,6 +107,8 @@ fun HomeScreen(
         ) {
             val wantedRows = (pinned.size + columns - 1) / columns
             val totalDp = maxHeight.value.toInt()
+            // Read here: inside the Column below, the constraints are out of scope.
+            val widthDp = maxWidth.value.toInt()
             val widgetDp = WidgetLayout.reservedDp(widgets.map { it.rows }, totalDp)
             val rows = HomeLayout.pinnedRows(totalDp - widgetDp, rowDp, showSuggested, wantedRows)
             val shown = pinned.take(rows * columns)
@@ -118,7 +120,7 @@ fun HomeScreen(
                     WidgetArea(
                         widgets = widgets,
                         host = widgetHost,
-                        widthDp = maxWidth.value.toInt(),
+                        widthDp = widthDp,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
