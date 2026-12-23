@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.graphite.launcher.AppEntry
 import dev.graphite.launcher.Category
+import dev.graphite.launcher.HomeLayout
 
 /** Ranks matches: label starts with the query, then a word starts with it, then anywhere, then package name. */
 fun searchApps(apps: List<AppEntry>, query: String): List<AppEntry> {
@@ -89,7 +90,7 @@ fun Drawer(
 ) {
     val settings = LocalSettings.current
     val columns = settings.columns
-    val iconSize = if (columns >= 5) 52.dp else 56.dp
+    val iconSize = HomeLayout.iconDp(settings.iconSize, columns).dp
     val gridState = rememberLazyGridState()
 
     val grouped = remember(apps) {

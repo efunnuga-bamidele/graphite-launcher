@@ -63,7 +63,9 @@ import dev.graphite.launcher.Accent
 import dev.graphite.launcher.AppEntry
 import dev.graphite.launcher.Badges
 import dev.graphite.launcher.Category
+import dev.graphite.launcher.HomeLayout
 import dev.graphite.launcher.IconShape
+import dev.graphite.launcher.IconSize
 import dev.graphite.launcher.LauncherViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -280,7 +282,10 @@ fun SettingsSheet(vm: LauncherViewModel, onDismiss: () -> Unit) {
         ChoiceRow("Icon shape", IconShape.entries, settings.shape, { it.title }) { shape ->
             vm.store.updateSettings { it.copy(shape = shape) }
         }
-        ChoiceRow("Apps per row", listOf(4, 5), settings.columns, { it.toString() }) { n ->
+        ChoiceRow("Icon size", IconSize.entries, settings.iconSize, { it.title }) { size ->
+            vm.store.updateSettings { it.copy(iconSize = size) }
+        }
+        ChoiceRow("Apps per row", (HomeLayout.MIN_COLUMNS..HomeLayout.MAX_COLUMNS).toList(), settings.columns, { it.toString() }) { n ->
             vm.store.updateSettings { it.copy(columns = n) }
         }
         SwitchRow("App names on home", "Names always show in the app drawer", settings.showLabels) { on ->

@@ -27,6 +27,13 @@ enum class IconShape(val title: String) {
     CIRCLE("Circle"),
 }
 
+/** Icon edge length in dp, before [HomeLayout] caps it for dense grids. */
+enum class IconSize(val title: String, val dp: Int) {
+    SMALL("Small", 44),
+    MEDIUM("Medium", 48),
+    LARGE("Large", 56),
+}
+
 enum class Accent(val title: String, val argb: Long) {
     AZURE("Azure", 0xFF3D8BFF),
     MINT("Mint", 0xFF22D3A0),
@@ -37,9 +44,10 @@ enum class Accent(val title: String, val argb: Long) {
 }
 
 data class Settings(
-    val useWallpaper: Boolean = false,
+    val useWallpaper: Boolean = true,
     val showLabels: Boolean = true,
     val columns: Int = 4,
+    val iconSize: IconSize = IconSize.MEDIUM,
     val shape: IconShape = IconShape.SQUIRCLE,
     val accent: Accent = Accent.AZURE,
     val showSuggestions: Boolean = true,
