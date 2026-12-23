@@ -22,6 +22,8 @@ Built for the Poco X7 (1220 × 2712, Android 14/15) and works on any phone runni
 - **Suggested**: a row of apps you usually open around this time of day. It is learned on the phone
   from what you open in the launcher and never leaves it.
 - **Pinned**: keep up to six rows of your own apps on the home screen (as many as fit).
+- **Widgets**: add widgets from your other apps between the clock and your apps. Add, move,
+  resize and remove them in Graphite settings › Widgets.
 - **Drag to reorder**: long-press a pinned or dock app and move it to a new place.
 - **Long-press an app and let go**: app shortcuts, add to dock, pin to home, move earlier or later,
   change its category, hide it, app info, uninstall.
@@ -42,6 +44,8 @@ Notes for Xiaomi / Poco (HyperOS):
 - On some HyperOS versions full-screen gesture navigation is limited with third-party launchers. If
   swipe-home stops working, switch to the three-button bar in Settings › Home screen › System navigation.
 - Notification dots need notification access: Graphite settings › Notification dots.
+- The first widget you add brings up an Android prompt asking to let Graphite create widgets. Some
+  Xiaomi system widgets only work in the stock launcher and will not appear in the list.
 
 ## Build
 
@@ -57,7 +61,7 @@ a different key, so uninstall the old one first. Use a real keystore before dist
 
 ## Not included yet
 
-- Home-screen widgets from other apps (planned next)
+- Dragging or resizing widgets by touch (use the buttons in settings), and widgets side by side
 - Dragging an app between the dock and the pinned rows, or out of the drawer
 - Icon packs and folders
 

@@ -2,6 +2,7 @@ package dev.graphite.launcher
 
 import android.app.ActivityOptions
 import android.app.Application
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -16,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,7 +40,48 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        setContent { LauncherRoot(vm) }
+        setContent { LauncherRoot(vm, onAddWidget = { info -> advance(vm.beginAddWidget(info)) }) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.widgetHost.startListening()
+    }
+
+    override fun onStop() {
+        vm.widgetHost.stopListening()
+        super.onStop()
+    }
+
+    // The system "allow Graphite to add widgets" dialog.
+    private val widgetPermission =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            advance(vm.onWidgetPermission(result.resultCode == RESULT_OK))
+        }
+
+    /** Carries out whatever the add-widget flow needs from the activity next. */
+    private fun advance(step: WidgetStep) {
+        when (step) {
+            is WidgetStep.AskPermission -> try {
+                widgetPermission.launch(step.intent)
+            } catch (e: ActivityNotFoundException) {
+                vm.onWidgetSetup(false)
+            }
+            is WidgetStep.Setup -> try {
+                vm.widgetHost.startSetup(this, step.id, REQUEST_WIDGET_SETUP)
+            } catch (e: RuntimeException) {
+                // The setup screen is missing or not open to other apps.
+                vm.onWidgetSetup(false)
+            }
+            WidgetStep.Done -> Unit
+        }
+    }
+
+    // AppWidgetHost can only report a setup result through this older callback.
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_WIDGET_SETUP) vm.onWidgetSetup(resultCode == RESULT_OK)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -46,10 +89,25 @@ class MainActivity : ComponentActivity() {
         // Home pressed while the launcher is already in front: return to the home page.
         if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
     }
+
+    private companion object {
+        const val REQUEST_WIDGET_SETUP = 4101
+    }
+}
+
+/** What the activity has to do next while a widget is being added. */
+sealed interface WidgetStep {
+    data object Done : WidgetStep
+    class AskPermission(val intent: Intent) : WidgetStep
+    class Setup(val id: Int) : WidgetStep
 }
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val store = Store(app)
+    val widgetHost = WidgetController(app)
+
+    // The widget being added, between reserving its id and it landing on the home screen.
+    private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
     val repo = AppRepository(app, viewModelScope)
     private val launcherApps = app.getSystemService(LauncherApps::class.java)
 
@@ -146,6 +204,63 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             store.setPinned(Reorder.moveKey(store.pinned.value, key, anchorKey))
         }
+    }
+
+    /** Starts adding a widget: reserves an id and binds it, asking the user first if Android requires. */
+    fun beginAddWidget(info: AppWidgetProviderInfo): WidgetStep {
+        abandonPendingWidget()
+        val id = widgetHost.allocateId()
+        pendingWidget = id to info
+        return if (widgetHost.bind(id, info)) afterBind() else WidgetStep.AskPermission(widgetHost.permissionIntent(id, info))
+    }
+
+    fun onWidgetPermission(granted: Boolean): WidgetStep {
+        if (!granted) {
+            abandonPendingWidget()
+            return WidgetStep.Done
+        }
+        return afterBind()
+    }
+
+    private fun afterBind(): WidgetStep {
+        val (id, info) = pendingWidget ?: return WidgetStep.Done
+        if (widgetHost.needsSetup(info)) return WidgetStep.Setup(id)
+        placePendingWidget()
+        return WidgetStep.Done
+    }
+
+    /** Called when the widget's own setup screen closes, or could not be opened. */
+    fun onWidgetSetup(completed: Boolean) {
+        if (completed) placePendingWidget() else abandonPendingWidget()
+    }
+
+    private fun placePendingWidget() {
+        val (id, info) = pendingWidget ?: return
+        pendingWidget = null
+        val density = getApplication<Application>().resources.displayMetrics.density
+        val rows = WidgetLayout.defaultRows((info.minHeight / density).toInt())
+        store.setWidgets(store.widgets.value + WidgetEntry(id, info.provider.flattenToString(), rows))
+    }
+
+    private fun abandonPendingWidget() {
+        val (id, _) = pendingWidget ?: return
+        pendingWidget = null
+        widgetHost.delete(id)
+    }
+
+    fun removeWidget(id: Int) {
+        widgetHost.delete(id)
+        store.setWidgets(store.widgets.value.filterNot { it.id == id })
+    }
+
+    fun resizeWidget(id: Int, delta: Int) {
+        store.setWidgets(store.widgets.value.map { if (it.id == id) WidgetLayout.resized(it, delta) else it })
+    }
+
+    fun moveWidget(id: Int, delta: Int) {
+        val list = store.widgets.value
+        val from = list.indexOfFirst { it.id == id }
+        store.setWidgets(Reorder.move(list, from, from + delta))
     }
 
     private fun toast(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_SHORT).show()

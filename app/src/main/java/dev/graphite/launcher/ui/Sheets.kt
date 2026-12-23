@@ -1,5 +1,6 @@
 package dev.graphite.launcher.ui
 
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.provider.Settings as SystemSettings
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -67,6 +69,8 @@ import dev.graphite.launcher.HomeLayout
 import dev.graphite.launcher.IconShape
 import dev.graphite.launcher.IconSize
 import dev.graphite.launcher.LauncherViewModel
+import dev.graphite.launcher.WidgetController
+import dev.graphite.launcher.WidgetLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,13 +241,50 @@ private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (
     }
 }
 
+/** Lists every widget the installed apps offer. Picking one starts the add-widget flow. */
 @Composable
-fun SettingsSheet(vm: LauncherViewModel, onDismiss: () -> Unit) {
+fun WidgetPickerSheet(host: WidgetController, onPick: (AppWidgetProviderInfo) -> Unit, onDismiss: () -> Unit) {
+    val choices = remember(host) { host.choices() }
+    Sheet(onDismiss) {
+        Text(
+            "Add a widget",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        if (choices.isEmpty()) {
+            Text(
+                "No app on this phone offers a widget.",
+                color = G.TextDim,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+            )
+        }
+        choices.groupBy { it.appLabel }.forEach { (appLabel, group) ->
+            SettingsHeader(appLabel)
+            group.forEach { choice ->
+                val rows = WidgetLayout.defaultRows(choice.minHeightDp)
+                ActionRow(
+                    icon = Icons.Outlined.Add,
+                    title = choice.label,
+                    subtitle = if (rows == 1) "1 row tall" else "$rows rows tall",
+                    onClick = { onPick(choice.info) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsSheet(vm: LauncherViewModel, onAddWidget: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val settings = LocalSettings.current
     val allApps by vm.allApps.collectAsState()
     val hidden by vm.store.hidden.collectAsState()
     val hiddenApps = remember(allApps, hidden) { allApps.filter { it.key in hidden } }
+    val widgets by vm.store.widgets.collectAsState()
     var dotsEnabled by remember { mutableStateOf(Badges.isEnabled(context)) }
     // The user returns here after granting access in system settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { dotsEnabled = Badges.isEnabled(context) }
@@ -293,6 +334,36 @@ fun SettingsSheet(vm: LauncherViewModel, onDismiss: () -> Unit) {
         }
         SwitchRow("Show phone wallpaper", "Dimmed behind the home screen. Off gives a plain dark background.", settings.useWallpaper) { on ->
             vm.store.updateSettings { it.copy(useWallpaper = on) }
+        }
+
+        SettingsHeader("Widgets")
+        ActionRow(
+            icon = Icons.Outlined.Add,
+            title = "Add a widget",
+            subtitle = "Widgets sit between the clock and your apps",
+            onClick = onAddWidget,
+        )
+        widgets.forEachIndexed { index, widget ->
+            val label = remember(widget.id) { vm.widgetHost.label(widget.id) } ?: "Unavailable widget"
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text(label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (widget.rows == 1) "1 row tall" else "${widget.rows} rows tall",
+                    color = G.TextDim,
+                    fontSize = 12.sp,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    if (index > 0) Chip("Move up", false, { vm.moveWidget(widget.id, -1) })
+                    if (index < widgets.lastIndex) Chip("Move down", false, { vm.moveWidget(widget.id, 1) })
+                    if (widget.rows > WidgetLayout.MIN_ROWS) Chip("Shorter", false, { vm.resizeWidget(widget.id, -1) })
+                    if (widget.rows < WidgetLayout.MAX_ROWS) Chip("Taller", false, { vm.resizeWidget(widget.id, 1) })
+                    Chip("Remove", false, { vm.removeWidget(widget.id) })
+                }
+            }
         }
 
         SettingsHeader("Behaviour")

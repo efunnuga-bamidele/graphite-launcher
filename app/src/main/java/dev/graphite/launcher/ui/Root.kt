@@ -2,6 +2,7 @@ package dev.graphite.launcher.ui
 
 import android.annotation.SuppressLint
 import android.app.SearchManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
@@ -163,20 +164,21 @@ private fun expandNotifications(context: Context) {
 }
 
 @Composable
-fun LauncherRoot(vm: LauncherViewModel) {
+fun LauncherRoot(vm: LauncherViewModel, onAddWidget: (AppWidgetProviderInfo) -> Unit) {
     val settings by vm.store.settings.collectAsState()
     CompositionLocalProvider(LocalSettings provides settings) {
-        GraphiteTheme(settings.accent) { Launcher(vm) }
+        GraphiteTheme(settings.accent) { Launcher(vm, onAddWidget) }
     }
 }
 
 @Composable
-private fun Launcher(vm: LauncherViewModel) {
+private fun Launcher(vm: LauncherViewModel, onAddWidget: (AppWidgetProviderInfo) -> Unit) {
     val settings = LocalSettings.current
     val apps by vm.apps.collectAsState()
     val dockKeys by vm.store.dock.collectAsState()
     val pinnedKeys by vm.store.pinned.collectAsState()
     val stats by vm.store.stats.collectAsState()
+    val widgets by vm.store.widgets.collectAsState()
     val badges by Badges.packages.collectAsState()
     val homeSignal by vm.homeSignal.collectAsState()
 
@@ -194,6 +196,7 @@ private fun Launcher(vm: LauncherViewModel) {
     var selected by remember { mutableStateOf<Category?>(null) }
     var menuKey by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
     var wantKeyboard by remember { mutableStateOf(false) }
     var resumes by remember { mutableIntStateOf(0) }
 
@@ -224,6 +227,7 @@ private fun Launcher(vm: LauncherViewModel) {
             drag.cancel()
             menuKey = null
             showSettings = false
+            showWidgetPicker = false
             drawer.animateTo(false)
         }
     }
@@ -325,6 +329,8 @@ private fun Launcher(vm: LauncherViewModel) {
                 badges = badges,
                 actions = actions,
                 drag = drag,
+                widgets = widgets,
+                widgetHost = vm.widgetHost,
                 onSearch = {
                     wantKeyboard = true
                     drawer.animateTo(true)
@@ -377,5 +383,24 @@ private fun Launcher(vm: LauncherViewModel) {
             onDismiss = { menuKey = null },
         )
     }
-    if (showSettings) SettingsSheet(vm) { showSettings = false }
+    if (showSettings) {
+        SettingsSheet(
+            vm = vm,
+            onAddWidget = {
+                showSettings = false
+                showWidgetPicker = true
+            },
+            onDismiss = { showSettings = false },
+        )
+    }
+    if (showWidgetPicker) {
+        WidgetPickerSheet(
+            host = vm.widgetHost,
+            onPick = { info ->
+                showWidgetPicker = false
+                onAddWidget(info)
+            },
+            onDismiss = { showWidgetPicker = false },
+        )
+    }
 }

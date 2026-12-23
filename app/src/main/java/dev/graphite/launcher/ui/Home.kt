@@ -57,6 +57,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.graphite.launcher.AppEntry
 import dev.graphite.launcher.HomeLayout
 import dev.graphite.launcher.LauncherViewModel
+import dev.graphite.launcher.WidgetController
+import dev.graphite.launcher.WidgetEntry
+import dev.graphite.launcher.WidgetLayout
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -70,6 +73,8 @@ fun HomeScreen(
     badges: Set<String>,
     actions: AppActions,
     drag: DragReorder,
+    widgets: List<WidgetEntry>,
+    widgetHost: WidgetController,
     onSearch: () -> Unit,
     onStart: (Intent) -> Unit,
     modifier: Modifier = Modifier,
@@ -91,10 +96,9 @@ fun HomeScreen(
         ClockBlock(onStart)
         Spacer(Modifier.height(12.dp))
 
-        // Everything between the clock and the search bar. Apps sit at the bottom of it, and
-        // only as many pinned rows are drawn as the space can hold.
+        // Everything between the clock and the search bar: widgets on top, apps at the bottom.
+        // Only as many pinned rows are drawn as the space left by the widgets can hold.
         BoxWithConstraints(
-            contentAlignment = Alignment.BottomStart,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -102,10 +106,27 @@ fun HomeScreen(
                 .zIndex(if (drag.zone == Zone.PINNED) 1f else 0f),
         ) {
             val wantedRows = (pinned.size + columns - 1) / columns
-            val rows = HomeLayout.pinnedRows(maxHeight.value.toInt(), rowDp, showSuggested, wantedRows)
+            val totalDp = maxHeight.value.toInt()
+            // Read here: inside the Column below, the constraints are out of scope.
+            val widthDp = maxWidth.value.toInt()
+            val widgetDp = WidgetLayout.reservedDp(widgets.map { it.rows }, totalDp)
+            val rows = HomeLayout.pinnedRows(totalDp - widgetDp, rowDp, showSuggested, wantedRows)
             val shown = pinned.take(rows * columns)
             val shownKeys = remember(shown) { shown.map { it.key } }
-            Column {
+            Column(Modifier.fillMaxSize()) {
+                if (widgets.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    WidgetArea(
+                        widgets = widgets,
+                        host = widgetHost,
+                        widthDp = widthDp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = WidgetLayout.GAP_DP.dp),
+                    )
+                }
                 if (showSuggested) {
                     SectionLabel("Suggested", Modifier.padding(start = 6.dp, bottom = 4.dp))
                     AppRow(suggested, columns, iconDp.dp, settings.showLabels, badges, actions)
