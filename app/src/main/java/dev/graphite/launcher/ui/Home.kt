@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,15 +43,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.graphite.launcher.AppEntry
+import dev.graphite.launcher.HomeLayout
+import dev.graphite.launcher.LauncherViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -63,39 +69,73 @@ fun HomeScreen(
     suggested: List<AppEntry>,
     badges: Set<String>,
     actions: AppActions,
+    drag: DragReorder,
     onSearch: () -> Unit,
     onStart: (Intent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalSettings.current
     val columns = settings.columns
-    val iconSize = if (columns >= 5) 52.dp else 56.dp
+    val iconDp = HomeLayout.iconDp(settings.iconSize, columns)
+    val rowDp = HomeLayout.rowDp(iconDp, settings.showLabels)
+    val showSuggested = settings.showSuggestions && suggested.isNotEmpty()
+    drag.slopPx = with(LocalDensity.current) { 10.dp.toPx() }
+
     Column(
         modifier
             .fillMaxSize()
             .systemBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(20.dp))
         ClockBlock(onStart)
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
 
-        if (settings.showSuggestions && suggested.isNotEmpty()) {
-            SectionLabel("Suggested", Modifier.padding(start = 6.dp, bottom = 4.dp))
-            AppRow(suggested, columns, iconSize, settings.showLabels, badges, actions)
-            Spacer(Modifier.height(10.dp))
-        }
-        if (pinned.isNotEmpty()) {
-            SectionLabel("Pinned", Modifier.padding(start = 6.dp, bottom = 4.dp))
-            pinned.chunked(columns).forEach { row ->
-                AppRow(row, columns, iconSize, settings.showLabels, badges, actions)
+        // Everything between the clock and the search bar. Apps sit at the bottom of it, and
+        // only as many pinned rows are drawn as the space can hold.
+        BoxWithConstraints(
+            contentAlignment = Alignment.BottomStart,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                // A dragged icon must pass over the search bar and dock, not under them.
+                .zIndex(if (drag.zone == Zone.PINNED) 1f else 0f),
+        ) {
+            val wantedRows = (pinned.size + columns - 1) / columns
+            val rows = HomeLayout.pinnedRows(maxHeight.value.toInt(), rowDp, showSuggested, wantedRows)
+            val shown = pinned.take(rows * columns)
+            val shownKeys = remember(shown) { shown.map { it.key } }
+            Column {
+                if (showSuggested) {
+                    SectionLabel("Suggested", Modifier.padding(start = 6.dp, bottom = 4.dp))
+                    AppRow(suggested, columns, iconDp.dp, settings.showLabels, badges, actions)
+                    Spacer(Modifier.height(10.dp))
+                }
+                if (shown.isNotEmpty()) {
+                    SectionLabel("Pinned", Modifier.padding(start = 6.dp, bottom = 4.dp))
+                    shown.chunked(columns).forEachIndexed { rowIndex, row ->
+                        val first = rowIndex * columns
+                        val holdsDragged = drag.zone == Zone.PINNED && drag.from in first until first + columns
+                        AppRow(
+                            apps = row,
+                            columns = columns,
+                            iconSize = iconDp.dp,
+                            showLabels = settings.showLabels,
+                            badges = badges,
+                            actions = actions,
+                            // The row holding the dragged icon is drawn above the other rows.
+                            modifier = Modifier.zIndex(if (holdsDragged) 1f else 0f),
+                            slot = { i -> DragSlot(drag, Zone.PINNED, first + i, shownKeys) },
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
             }
-            Spacer(Modifier.height(10.dp))
         }
 
         SearchPill(onSearch)
         Spacer(Modifier.height(12.dp))
-        Dock(dock, badges, actions)
+        Dock(dock, HomeLayout.iconDp(settings.iconSize, LauncherViewModel.DOCK_MAX).dp, badges, actions, drag)
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -104,14 +144,16 @@ fun HomeScreen(
 private fun AppRow(
     apps: List<AppEntry>,
     columns: Int,
-    iconSize: androidx.compose.ui.unit.Dp,
+    iconSize: Dp,
     showLabels: Boolean,
     badges: Set<String>,
     actions: AppActions,
+    modifier: Modifier = Modifier,
+    slot: ((Int) -> DragSlot)? = null,
 ) {
-    Row(Modifier.fillMaxWidth()) {
-        apps.forEach { app ->
-            AppCell(app, iconSize, showLabels, app.packageName in badges, actions, Modifier.weight(1f))
+    Row(modifier.fillMaxWidth()) {
+        apps.forEachIndexed { i, app ->
+            AppCell(app, iconSize, showLabels, app.packageName in badges, actions, Modifier.weight(1f), slot?.invoke(i))
         }
         repeat(columns - apps.size) { Spacer(Modifier.weight(1f)) }
     }
@@ -145,15 +187,16 @@ private fun SearchPill(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Dock(dock: List<AppEntry>, badges: Set<String>, actions: AppActions) {
+private fun Dock(dock: List<AppEntry>, iconSize: Dp, badges: Set<String>, actions: AppActions, drag: DragReorder) {
     val shape = RoundedCornerShape(30.dp)
+    val keys = remember(dock) { dock.map { it.key } }
     Row(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(G.Glass)
+            // Shaped background rather than a clip, so an icon can be dragged past the edge.
+            .background(G.Glass, shape)
             .border(1.dp, G.Outline, shape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
@@ -165,8 +208,15 @@ private fun Dock(dock: List<AppEntry>, badges: Set<String>, actions: AppActions)
                 modifier = Modifier.padding(vertical = 22.dp),
             )
         }
-        dock.forEach { app ->
-            AppCell(app, 56.dp, showLabel = false, badge = app.packageName in badges, actions = actions)
+        dock.forEachIndexed { i, app ->
+            AppCell(
+                app = app,
+                iconSize = iconSize,
+                showLabel = false,
+                badge = app.packageName in badges,
+                actions = actions,
+                slot = DragSlot(drag, Zone.DOCK, i, keys),
+            )
         }
     }
 }
@@ -245,19 +295,19 @@ private fun ClockBlock(onStart: (Intent) -> Unit) {
             Text(
                 text = time,
                 color = G.Text,
-                fontSize = 84.sp,
-                lineHeight = 88.sp,
+                fontSize = 56.sp,
+                lineHeight = 60.sp,
                 fontWeight = FontWeight.Light,
-                letterSpacing = (-2.5).sp,
+                letterSpacing = (-1.5).sp,
                 style = tight,
             )
             if (meridiem.isNotEmpty()) {
                 Text(
                     text = meridiem,
                     color = G.TextDim,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 14.dp),
+                    modifier = Modifier.padding(start = 6.dp, bottom = 9.dp),
                 )
             }
         }

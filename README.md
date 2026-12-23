@@ -11,7 +11,8 @@ Built for the Poco X7 (1220 × 2712, Android 14/15) and works on any phone runni
 
 ## What it does
 
-- **Home**: large clock, date, battery and next alarm; a search bar; a dock of up to five apps.
+- **Home**: clock, date, battery and next alarm; a search bar; a dock of up to five apps.
+  Your phone wallpaper shows behind it, softly dimmed.
 - **App drawer**: swipe up anywhere. Apps are grouped into Communication, Social, Productivity,
   Entertainment, Photos & Camera, Games, Finance, Shopping & Food, Travel & Maps, Health & Lifestyle,
   News & Reading, Tools and System. Tap a chip to see one group, or switch to a plain A–Z list.
@@ -20,11 +21,12 @@ Built for the Poco X7 (1220 × 2712, Android 14/15) and works on any phone runni
   hairline edge, at full resolution.
 - **Suggested**: a row of apps you usually open around this time of day. It is learned on the phone
   from what you open in the launcher and never leaves it.
-- **Pinned**: keep up to three rows of your own apps on the home screen.
-- **Long-press an app**: app shortcuts, add to dock, pin to home, reorder, change its category,
-  hide it, app info, uninstall.
-- **Long-press the home screen** (or the gear in the drawer): accent colour, icon shape, 4 or 5 apps
-  per row, wallpaper on/off, notification dots.
+- **Pinned**: keep up to six rows of your own apps on the home screen (as many as fit).
+- **Drag to reorder**: long-press a pinned or dock app and move it to a new place.
+- **Long-press an app and let go**: app shortcuts, add to dock, pin to home, move earlier or later,
+  change its category, hide it, app info, uninstall.
+- **Long-press the home screen** (or the gear in the drawer): accent colour, icon size (small, medium, large),
+  icon shape, 4 to 6 apps per row, wallpaper on/off, notification dots.
 - **Swipe down** on the home screen to open notifications.
 
 ## Install
@@ -55,9 +57,12 @@ a different key, so uninstall the old one first. Use a real keystore before dist
 
 ## Not included yet
 
-- Home-screen widgets from other apps
-- Drag-and-drop reordering (use *Move earlier / Move later* in the long-press menu)
+- Home-screen widgets from other apps (planned next)
+- Dragging an app between the dock and the pinned rows, or out of the drawer
 - Icon packs and folders
+
+Project notes live in [`docs/`](docs): [state](docs/PROJECT_STATE.md), [runbook](docs/RUNBOOK.md),
+[decisions](docs/ADR) and the [changelog](CHANGELOG.md).
 
 ## Permissions
 

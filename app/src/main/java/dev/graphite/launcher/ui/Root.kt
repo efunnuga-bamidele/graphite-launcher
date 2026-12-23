@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.graphite.launcher.AppEntry
 import dev.graphite.launcher.Badges
 import dev.graphite.launcher.Category
+import dev.graphite.launcher.HomeLayout
 import dev.graphite.launcher.LauncherViewModel
 import dev.graphite.launcher.Suggest
 import kotlinx.coroutines.CoroutineScope
@@ -187,6 +188,7 @@ private fun Launcher(vm: LauncherViewModel) {
     val scope = rememberCoroutineScope()
     val drawer = remember { DrawerController(scope) }
     val focusRequester = remember { FocusRequester() }
+    val drag = remember(vm) { DragReorder { zone, key, anchor -> vm.reorder(zone == Zone.DOCK, key, anchor) } }
 
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Category?>(null) }
@@ -197,7 +199,7 @@ private fun Launcher(vm: LauncherViewModel) {
 
     val byKey = remember(apps) { apps.associateBy { it.key } }
     val dock = remember(byKey, dockKeys) { dockKeys.mapNotNull(byKey::get).take(LauncherViewModel.DOCK_MAX) }
-    val pinnedMax = settings.columns * 3
+    val pinnedMax = settings.columns * HomeLayout.PINNED_ROWS
     val pinned = remember(byKey, pinnedKeys, pinnedMax) { pinnedKeys.mapNotNull(byKey::get).take(pinnedMax) }
     // Recomputed on every return to the launcher, so the row follows the time of day.
     val suggested: List<AppEntry> = remember(byKey, stats, dockKeys, pinnedKeys, settings.columns, resumes) {
@@ -213,9 +215,13 @@ private fun Launcher(vm: LauncherViewModel) {
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     // Leaving for another app always returns to a clean home page.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { drawer.snapClosed() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        drawer.snapClosed()
+        drag.cancel()
+    }
     LaunchedEffect(homeSignal) {
         if (homeSignal > 0) {
+            drag.cancel()
             menuKey = null
             showSettings = false
             drawer.animateTo(false)
@@ -260,7 +266,12 @@ private fun Launcher(vm: LauncherViewModel) {
 
         // Backdrop: the dimmed wallpaper, or a quiet graphite gradient with a faint accent glow.
         if (settings.useWallpaper) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+            // Lighter at the top so the wallpaper reads, darker behind the apps and dock.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.58f))),
+                ),
+            )
         } else {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(G.Bg1, G.Bg0))))
             Box(
@@ -313,6 +324,7 @@ private fun Launcher(vm: LauncherViewModel) {
                 suggested = suggested,
                 badges = badges,
                 actions = actions,
+                drag = drag,
                 onSearch = {
                     wantKeyboard = true
                     drawer.animateTo(true)

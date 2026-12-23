@@ -139,6 +139,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         shifted(store.pinned.value)?.let { store.setPinned(it) }
     }
 
+    /** Drops [key] into the place [anchorKey] holds, in the dock or the pinned grid. */
+    fun reorder(inDock: Boolean, key: String, anchorKey: String) {
+        if (inDock) {
+            store.setDock(Reorder.moveKey(store.dock.value, key, anchorKey))
+        } else {
+            store.setPinned(Reorder.moveKey(store.pinned.value, key, anchorKey))
+        }
+    }
+
     private fun toast(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_SHORT).show()
 
     companion object {

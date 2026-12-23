@@ -26,6 +26,7 @@ class Store(context: Context) {
             .putBoolean("useWallpaper", s.useWallpaper)
             .putBoolean("showLabels", s.showLabels)
             .putInt("columns", s.columns)
+            .putString("iconSize", s.iconSize.name)
             .putString("shape", s.shape.name)
             .putString("accent", s.accent.name)
             .putBoolean("showSuggestions", s.showSuggestions)
@@ -75,7 +76,8 @@ class Store(context: Context) {
         return Settings(
             useWallpaper = sp.getBoolean("useWallpaper", d.useWallpaper),
             showLabels = sp.getBoolean("showLabels", d.showLabels),
-            columns = sp.getInt("columns", d.columns).coerceIn(4, 5),
+            columns = sp.getInt("columns", d.columns).coerceIn(HomeLayout.MIN_COLUMNS, HomeLayout.MAX_COLUMNS),
+            iconSize = enumOr(sp.getString("iconSize", null), d.iconSize),
             shape = enumOr(sp.getString("shape", null), d.shape),
             accent = enumOr(sp.getString("accent", null), d.accent),
             showSuggestions = sp.getBoolean("showSuggestions", d.showSuggestions),

@@ -1,0 +1,21 @@
+# Project state
+
+Last updated: 2026-12-23
+
+| Phase | Done | Next | Blockers |
+| --- | --- | --- | --- |
+| 1.1.0 look and drag | Icon size, smaller clock, wallpaper default, six rows, drag-to-reorder (branch `feat/home-density-drag`) | Build on CI, test on the POCO X7, merge, release | CI needs the repo public or GitHub billing fixed |
+| 1.2.0 widgets | Scope agreed | Design note (ADR), widget host, picker, placement | Depends on 1.1.0 being tested on the phone |
+
+## What is verified, and how
+
+- Unit tests cover the categoriser, suggestions, reorder arithmetic and home layout sizing.
+- Screen behaviour (gestures, drag feel, wallpaper tint) is checked by hand on the phone.
+  See the checklist in [RUNBOOK.md](RUNBOOK.md).
+
+## Known gaps
+
+- CI signs each build with a fresh debug key, so an update needs an uninstall first and the
+  layout is lost. A fixed key held in GitHub secrets would fix this.
+- Pinned apps beyond the rows that fit are kept but not shown.
+- No drag between dock and pinned rows, and none from the drawer.
